@@ -1,0 +1,660 @@
+
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Globo da Sorte — Local (Admin + Prêmios)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  html,body{height:100%;margin:0;background:#121214;color:#fff;font-family:Arial,Helvetica,sans-serif}
+  header{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;background:#0b0b0b;border-bottom:1px solid #222}
+  h1{margin:0;font-size:20px}
+  .controls{display:flex;gap:10px;align-items:center}
+  button{font-size:15px;padding:8px 12px;border-radius:6px;border:none;cursor:pointer}
+  .btn-primary{background:#008cba;color:#fff}
+  .btn-ghost{background:transparent;color:#fff;border:1px solid #444;padding:6px 10px}
+  main{padding:18px;max-width:1200px;margin:0 auto}
+  .layout{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+  .panel{background:#0f0f0f;padding:14px;border-radius:8px;border:1px solid #222;min-width:280px}
+  .panel h3{margin-top:0}
+  .list{max-height:260px;overflow:auto;margin-top:10px}
+  .item{padding:8px;border-bottom:1px solid #222;display:flex;justify-content:space-between;align-items:center}
+  .small{font-size:13px;color:#ccc}
+  input,select,textarea{padding:8px;border-radius:6px;border:1px solid #333;background:#111;color:#fff;min-width:100%}
+  label{display:block;margin-top:8px;font-size:13px;color:#ddd}
+  footer{padding:12px;text-align:center;color:#999;font-size:13px}
+
+  #globo-wrap{display:flex;flex-direction:column;align-items:center}
+  #globo-container { position: relative; width: 420px; height: 420px; border-radius: 50%; border: 6px solid #ffcc00; overflow: hidden;
+    background: radial-gradient(circle at 30% 30%, #a9a9a9 0%, #222 80%); box-shadow: 0 6px 30px rgba(0,0,0,0.6); margin-bottom:12px;
+    display:block; transform-style: preserve-3d; }
+  .numero { position:absolute; width:30px; height:30px; line-height:30px; text-align:center; border-radius:50%; background:#ff4500; 
+    transform-origin:210px 210px; font-weight:bold; font-size:12px; color:#fff; box-shadow:0 2px 6px rgba(0,0,0,0.6); }
+  #glow-ring{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 40px rgba(255,200,20,0.06) inset;pointer-events:none;}
+  .inner-bola{ position:absolute; width:24px; height:24px; border-radius:50%; background:rgba(255,255,255,0.95); 
+    display:flex;align-items:center;justify-content:center;color:#000;font-weight:bold;font-size:12px; }
+  #bolas { margin-top:10px; min-height:100px; display:flex; justify-content:center; flex-wrap:wrap; gap:8px; position:relative; height:140px; }
+  .bola-num { width:46px; height:46px; border-radius:50%; background:#ffdf00; color:#000; display:flex; align-items:center; justify-content:center; 
+    font-weight:bold; font-size:16px; position:absolute; transition: all 0.5s ease;}
+  .bola-num.brilho{box-shadow: 0 0 14px #fff, 0 0 28px #ffd700;}
+  #prize-display { margin-top:12px; font-size:18px; color:#ffdf00; text-align:center; min-height:28px; font-weight:bold; }
+  #winner { margin-top:12px; font-size:20px; color:#7fff7f; text-align:center; min-height:28px }
+  canvas { position: fixed; top:0; left:0; pointer-events:none; z-index:999; }
+  @media (max-width:600px){ #globo-container{width:300px;height:300px}.numero{width:22px;height:22px;line-height:22px;font-size:10px}.bola-num{width:36px;height:36px;font-size:14px} }
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:2000}
+  .modal-content{background:#0b0b0b;padding:18px;border-radius:8px;min-width:320px;border:1px solid #222}
+  .close{float:right;cursor:pointer;color:#ccc}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Globo da Sorte</h1>
+  <div class="controls">
+    <div class="small" id="status-presence">Usuários online: 0</div>
+    <button class="btn-ghost" id="btnOpenAdmin">Admin</button>
+    <button class="btn-primary" id="btnSorteio">Iniciar Sorteio</button>
+  </div>
+</header>
+
+<main>
+  <div class="layout">
+    <div class="panel" style="flex:0 1 520px">
+      <div id="globo-wrap">
+        <div id="globo-container">
+          <div id="glow-ring"></div>
+        </div>
+
+        <div id="bolas"></div>
+        <div id="prize-display"></div>
+        <div id="winner"></div>
+      </div>
+    </div>
+
+    <div style="flex:0 1 340px">
+      <div class="panel">
+        <h3>Próximo Sorteio</h3>
+        <div id="next-draw" class="small">Nenhum sorteio definido</div>
+        <label>Selecionar sorteio:</label>
+        <select id="select-draw"></select>
+        <div style="margin-top:10px">
+          <button id="btnViewHistory" class="btn-ghost">Histórico</button>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:12px">
+        <h3>Usuários Online</h3>
+        <div id="users-list" class="list"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="adminModal" class="modal" style="display:none">
+  <div class="modal-content">
+    <span class="close" id="closeAdmin">&times;</span>
+    <h3>Painel Admin</h3>
+
+    <div id="adminLogin">
+      <label>Senha admin:</label>
+      <input type="password" id="adminPass" placeholder="Digite a senha">
+      <button id="btnAdminAuth" class="btn-primary" style="margin-top:10px">Entrar</button>
+      <div class="small" style="margin-top:8px;color:#ccc">Senha cliente-side apenas para demo. Para produção, use login real.</div>
+    </div>
+
+    <div id="adminPanel" style="display:none;margin-top:10px">
+      <h4>Prêmios</h4>
+      <label>Nome do prêmio:</label>
+      <input id="prizeName" placeholder="Ex: Notebook">
+      <label>Descrição:</label>
+      <input id="prizeDesc" placeholder="Breve descrição">
+      <button id="btnAddPrize" class="btn-primary" style="margin-top:8px">Adicionar Prêmio</button>
+
+      <div class="list" id="prizesList" style="margin-top:10px"></div>
+
+      <h4 style="margin-top:12px">Sorteios</h4>
+      <label>Nome do sorteio:</label>
+      <input id="drawName" placeholder="Ex: Sorteio Junho">
+      <label>Associar prêmio:</label>
+      <select id="drawPrizeSelect"></select>
+      <button id="btnAddDraw" class="btn-primary" style="margin-top:8px">Criar Sorteio</button>
+
+      <div class="list" id="drawsList" style="margin-top:10px"></div>
+
+      <h4 style="margin-top:12px">Logs</h4>
+      <div id="adminLogs" class="list" style="max-height:140px"></div>
+    </div>
+  </div>
+</div>
+
+<canvas id="confetti"></canvas>
+
+<footer>
+  Salvo em localStorage (sem servidor). Altere a constante ADMIN_PASSWORD no topo do script se quiser trocar a senha.
+</footer>
+
+<script>
+const ADMIN_PASSWORD = "admin123";
+const TOTAL_NUMBERS = 100;
+
+const LS = {
+  get(k, def){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; }catch(e){return def} },
+  set(k,v){ localStorage.setItem(k, JSON.stringify(v)); },
+  remove(k){ localStorage.removeItem(k); }
+};
+
+let userID = localStorage.getItem('gd_me_id');
+if(!userID){ userID = 'u_' + Math.random().toString(36).slice(2,10); localStorage.setItem('gd_me_id', userID); }
+let userNome = localStorage.getItem('gd_me_name') || ("Usuário " + Math.floor(Math.random()*1000));
+localStorage.setItem('gd_me_name', userNome);
+
+/*function atualizarLogadosLocal(){
+  let logados = LS.get('gd_usuariosLogados', []);
+  if(!logados.find(u=>u.id===userID)) logados.push({ id:userID, nome:userNome, ts: Date.now() });
+  else logados = logados.map(u=> u.id===userID ? {...u, nome:userNome, ts: Date.now()} : u);
+  const cutoff = Date.now() - 120000;
+  logados = logados.filter(u => (u.ts || 0) > cutoff);
+  LS.set('gd_usuariosLogados', logados);
+  localStorage.setItem('gd_signal', Date.now());
+  return logados;
+}
+atualizarLogadosLocal();
+setInterval(()=>{ atualizarLogadosLocal(); }, 15000);
+
+window.addEventListener('beforeunload', ()=>{
+  let logados = LS.get('gd_usuariosLogados', []);
+  logados = logados.filter(u=>u.id !== userID);
+  LS.set('gd_usuariosLogados', logados);
+  localStorage.setItem('gd_signal', Date.now());
+});
+*/
+/*window.addEventListener('storage', ()=>{ refreshUIFromStorage(); });
+*/
+function getPrizes(){ return LS.get('gd_prizes', {}); }
+function setPrizes(obj){ LS.set('gd_prizes', obj); localStorage.setItem('gd_signal', Date.now()); }
+function getDraws(){ return LS.get('gd_draws', {}); }
+function setDraws(obj){ LS.set('gd_draws', obj); localStorage.setItem('gd_signal', Date.now()); }
+function getResults(){ return LS.get('gd_results', {}); }
+function setResults(obj){ LS.set('gd_results', obj); localStorage.setItem('gd_signal',
+ Date.now()); }
+
+const container = document.getElementById('globo-container');
+const bolasContainer = document.getElementById('bolas');
+const prizeDisplay = document.getElementById('prize-display');
+const winnerEl = document.getElementById('winner');
+const btnSorteio = document.getElementById('btnSorteio');
+const usersListEl = document.getElementById('users-list');
+const statusPresence = document.getElementById('status-presence');
+const drawSelect = document.getElementById('select-draw');
+const nextDrawEl = document.getElementById('next-draw');
+
+const radius = 180;
+for(let i=1;i<=TOTAL_NUMBERS;i++){
+  const div = document.createElement('div');
+  div.className = 'numero';
+  div.textContent = i;
+  const angle = (i / TOTAL_NUMBERS) * 360;
+  div.style.transform = `rotate(${angle}deg) translate(${radius}px) rotate(-${angle}deg)`;
+  container.appendChild(div);
+  
+}
+
+const numBolinhas = 100;
+const bolinhas = [];
+for(let i=0;i<numBolinhas;i++){
+  const b = document.createElement('div');
+  b.className = 'inner-bola';
+  const n = Math.floor(Math.random()*TOTAL_NUMBERS)+1;
+  b.textContent = n;
+  container.appendChild(b);
+  bolinhas.push({el:b,x:(Math.random()*2-1)*(radius-30),y:(Math.random()*2-1)*(radius-30),vx:(Math.random()-0.5)*60,vy:(Math.random()-0.5)*60});
+}
+function animarBolinhas(){
+  bolinhas.forEach(b=>{
+    b.x += b.vx; b.y += b.vy;
+    const dist=Math.sqrt(b.x*b.x+b.y*b.y);
+    if(dist>radius-30){ const ang=Math.atan2(b.y,b.x); b.x=(radius-30)*Math.cos(ang); b.y=(radius-30)*Math.sin(ang); b.vx*=-1; b.vy*=-1;}
+    b.el.style.transform=`translate(${b.x}px,${b.y}px)`;
+  });
+  requestAnimationFrame(animarBolinhas);
+}
+animarBolinhas();
+
+let rotation = 0;
+function animarGlobo(){ rotation = (rotation+24)%360; container.style.transform = `rotate(${rotation}deg)`; requestAnimationFrame(animarGlobo); }
+animarGlobo();
+
+function speak(text,callback){
+  if('speechSynthesis' in window){
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang='pt-BR';
+    const voices=speechSynthesis.getVoices();
+    if(voices&&voices.length)u.voice=voices.find(v=>v.lang&&v.lang.startsWith('pt'))||voices[0];
+    u.onend=()=>{if(callback)callback();};
+    speechSynthesis.speak(u);
+  }else{ if(callback)callback(); }
+}
+
+let confettiAnim=null;
+function launchConfetti(){
+  const canvas=document.getElementById('confetti');
+  const ctx=canvas.getContext('2d');
+  canvas.width=window.innerWidth;canvas.height=window.innerHeight;
+  const confetes=[];const colors=['#ff0','#f0f','#0ff','#0f0','#ff4500'];
+  for(let i=0;i<200;i++){
+    confetes.push({x:Math.random()*canvas.width,y:Math.random()*-canvas.height,r:Math.random()*6+2,color:colors[Math.floor(Math.random()*colors.length)],speed:Math.random()*3+2,rot:Math.random()*360});
+  }
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    confetes.forEach(c=>{
+      ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.rot*Math.PI/180);ctx.fillStyle=c.color;ctx.fillRect(-4,-2,8,4);ctx.restore();
+      c.y+=c.speed;c.rot+=4;if(c.y>canvas.height)c.y=-10;
+    });
+    confettiAnim=requestAnimationFrame(draw);
+  }
+  draw();
+  setTimeout(()=>{cancelAnimationFrame(confettiAnim);ctx.clearRect(0,0,canvas.width,canvas.height);},20000);
+}
+
+function sortearNumeros(count=9){
+  const nums=[];while(nums.length<count){const n=Math.floor(Math.random()*TOTAL_NUMBERS)+1;if(!nums.includes(n))nums.push(n);}
+  return nums;
+}
+
+/* 🔹 ALTERADO: 6 bolinhas em cima e 3 embaixo 🔹 */
+function marcarBolasAlinhadas(numeros){
+  bolasContainer.innerHTML='';
+  const spacingX=60;
+  const spacingY=60;
+
+  const topRow = numeros.slice(0,6);
+  const bottomRow = numeros.slice(6);
+
+  const totalTopWidth = (topRow.length-1)*spacingX;
+  const totalBottomWidth = (bottomRow.length-1)*spacingX;
+
+  const startXTop=(bolasContainer.clientWidth-totalTopWidth)/2;
+  const startXBottom=(bolasContainer.clientWidth-totalBottomWidth)/2;
+
+  topRow.forEach((n,idx)=>{
+    const el=document.createElement('div');
+    el.className='bola-num brilho';
+    el.textContent=n;
+    el.style.left=(startXTop+idx*spacingX)+'px';
+    el.style.top='0px';
+    el.style.position='absolute';
+    bolasContainer.appendChild(el);
+  });
+  bottomRow.forEach((n,idx)=>{
+    const el=document.createElement('div');
+    el.className='bola-num brilho';
+    el.textContent=n;
+    el.style.left=(startXBottom+idx*spacingX)+'px';
+    el.style.top=spacingY+'px';
+    el.style.position='absolute';
+    bolasContainer.appendChild(el);
+  });
+}
+/* ------------------------------------------------------------ */
+
+async function startSorteioLocal(drawId){
+  btnSorteio.disabled=true;btnSorteio.textContent='Sorteando...';
+  winnerEl.textContent='';prizeDisplay.textContent='';
+  const draws=getDraws();const draw=draws[drawId];
+  if(!draw){alert('Sorteio não encontrado');btnSorteio.disabled=false;btnSorteio.textContent='Iniciar Sorteio';return;}
+
+  draws[drawId].status='in_progress';setDraws(draws);
+  prizeDisplay.textContent=`🎁 Prêmio: ${draw.prizeName||'-'}`;
+  const numeros=sortearNumeros(9);
+  let i=0;
+  // 🔹 Vincula os números sorteados aos usuários logados
+const logados = LS.get('gd_usuariosLogados', []); 
+const vinculos = vincularNumerosAGanhadores(numeros, logados);
+console.log("🔹 Vínculos entre número e ganhador:", vinculos);
+
+  function falarProximo(){
+    if(i<numeros.length){
+      const n=numeros[i];
+      const bola=document.createElement('div');bola.className='bola-num brilho';bola.textContent=n;
+      document.body.appendChild(bola);
+      const globRect=container.getBoundingClientRect();
+      let startX=globRect.left+globRect.width/2-23;
+      let startY=globRect.top+globRect.height/2-23;
+      bola.style.left=startX+'px';bola.style.top=startY+'px';bola.style.position='fixed';bola.style.zIndex=500;
+
+      // posição final (6 em cima, 3 embaixo)
+      const spacingX=60,spacingY=60;
+      const topRow = numeros.slice(0,6);
+      const totalTopWidth=(topRow.length-1)*spacingX;
+      const totalBottomWidth=(3-1)*spacingX;
+      const startXTop=(bolasContainer.clientWidth-totalTopWidth)/2;
+      const startXBottom=(bolasContainer.clientWidth-totalBottomWidth)/2;
+      const bolasRect=bolasContainer.getBoundingClientRect();
+
+      let endX,endY;
+      if(i<6){
+        endX=bolasRect.left+startXTop+i*spacingX;
+        endY=bolasRect.top;
+      }else{
+        endX=bolasRect.left+startXBottom+(i-6)*spacingX;
+        endY=bolasRect.top+spacingY;
+      }
+
+      let t=0;
+      const anim=setInterval(()=>{
+        t+=0.06;
+        const curX=startX+(endX-startX)*t;
+        const curY=startY+(endY-startY)*t+Math.sin(t*Math.PI)*-60;
+        bola.style.left=curX+'px';bola.style.top=curY+'px';
+        if(t>=1){
+          clearInterval(anim);
+          bola.style.position='absolute';
+          bola.style.zIndex='auto';
+          bola.style.left=(i<6?(startXTop+i*spacingX):(startXBottom+(i-6)*spacingX))+'px';
+          bola.style.top=(i<6?'0px':spacingY+'px');
+          bolasContainer.appendChild(bola);
+        }
+      },18);
+
+      speak(`Número sorteado: ${n}`,()=>{i++;setTimeout(falarProximo,500);});
+    }else{
+      /* 🔹 ALTERAÇÃO: escolher ganhador entre usuários logados (mantendo todo o resto igual) 🔹 */
+      const logados = LS.get('gd_usuariosLogados', []);
+      if(!Array.isArray(logados) || logados.length===0){
+        winnerEl.textContent='Nenhum usuário conectado!';
+        draws[drawId].status='done';draws[drawId].winner=null;setDraws(draws);
+        btnSorteio.disabled=false;btnSorteio.textContent='Iniciar Sorteio';
+        return;
+      }
+      const ganhador = logados[Math.floor(Math.random()*logados.length)];
+      winnerEl.textContent=`🎉 Ganhador: ${ganhador.nome} 🎉`;
+      draws[drawId].status='done';draws[drawId].winner={id:ganhador.id,nome:ganhador.nome,ts:Date.now()};setDraws(draws);
+      const results=getResults();const rid='res_'+Math.random().toString(36).slice(2,9);
+      results[rid]={drawId,drawName:draw.name,prizeId:draw.prizeId,prizeName:draw.prizeName,winner:ganhador,ts:Date.now()};
+      setResults(results);
+      // >>>> ALTERAÇÃO: adicionar reload após confetes (mantendo todo o resto igual)
+      speak(`Parabéns ${ganhador.nome}`,()=>{
+        launchConfetti();
+        btnSorteio.disabled=false;
+        btnSorteio.textContent='Iniciar Sorteio';
+
+        // Recarrega a página após os confetes terminarem (~11s)
+        setTimeout(()=>{
+          location.reload();
+        },29000);
+      });
+      // ------------------------------------------------------------
+    }
+  }
+  falarProximo();
+}
+
+document.getElementById('btnOpenAdmin').onclick=()=>{document.getElementById('adminModal').style.display='flex';};
+document.getElementById('closeAdmin').onclick=()=>{document.getElementById('adminModal').style.display='none';};
+
+document.getElementById('btnAdminAuth').onclick=()=>{
+  const pass=document.getElementById('adminPass').value||'';
+  if(pass===ADMIN_PASSWORD){
+    document.getElementById('adminLogin').style.display='none';
+    document.getElementById('adminPanel').style.display='block';
+    adminLog('Admin autenticado localmente');
+    refreshUIFromStorage();
+  }else alert('Senha inválida.');
+};
+
+function adminLog(msg){
+  const el=document.getElementById('adminLogs');
+  const node=document.createElement('div');node.className='item';node.innerHTML=`<div>${msg}</div><div class="small">${new Date().toLocaleString()}</div>`;
+  el.prepend(node);
+}
+
+document.getElementById('btnAddPrize').onclick=()=>{
+  const name=document.getElementById('prizeName').value.trim();
+  const desc=document.getElementById('prizeDesc').value.trim();
+  if(!name){alert('Nome do prêmio obrigatório');return;}
+  const prizes=getPrizes();
+  const id='pr_'+Math.random().toString(36).slice(2,9);
+  prizes[id]={name,desc,createdAt:Date.now()};
+  setPrizes(prizes);
+  document.getElementById('prizeName').value='';document.getElementById('prizeDesc').value='';
+  adminLog('Prêmio criado: '+name);
+  refreshUIFromStorage();
+};
+
+document.getElementById('btnAddDraw').onclick=()=>{
+  const name=document.getElementById('drawName').value.trim();
+  const prizeId=document.getElementById('drawPrizeSelect').value;
+  const prizeText=document.getElementById('drawPrizeSelect').selectedOptions[0]?.textContent||'';
+  if(!name||!prizeId){alert('Defina nome do sorteio e selecione prêmio');return;}
+  const draws=getDraws();
+  const id='dr_'+Math.random().toString(36).slice(2,9);
+  draws[id]={name,prizeId,prizeName:prizeText,createdAt:Date.now(),status:'open',winner:null};
+  setDraws(draws);
+  document.getElementById('drawName').value='';
+  adminLog('Sorteio criado: '+name+' — prêmio: '+prizeText);
+  refreshUIFromStorage();
+
+  /* 🔹 NOVO: força atualização visual em todos os usuários conectados 🔹 */
+  localStorage.setItem('gd_signal', Date.now());
+  /* ------------------------------------------------------------ */
+
+  /* 🔹 ALTERAÇÃO: fechar admin e iniciar o sorteio recém-criado automaticamente */
+  document.getElementById('adminModal').style.display='none';
+  setTimeout(()=>{
+    try{
+      const selectDraw = document.getElementById('select-draw');
+      if(selectDraw){
+        selectDraw.value = id;
+      }
+      startSorteioLocal(id);
+      adminLog('Sorteio iniciado automaticamente: '+id);
+    }catch(e){}
+  },100);
+  /* ------------------------------------------------------------ */
+};
+
+async function refreshUIFromStorage(){
+const logados = await getUsuariosOnlineServidor();
+ 
+ // const logados=LS.get('gd_usuariosLogados',[]).sort((a,b)=>b.ts-a.ts);
+  usersListEl.innerHTML='';
+  logados.forEach(u=>{
+    const div=document.createElement('div');div.className='item';
+    div.innerHTML=`<div>${u.nome}</div><div class="small">${new Date(u.ts).toLocaleTimeString()}</div>`;
+    usersListEl.appendChild(div);
+  });
+  statusPresence.textContent=`Usuários online: ${logados.length}`;
+  const prizes=getPrizes();const prizesList=document.getElementById('prizesList');const drawPrizeSelect=document.getElementById('drawPrizeSelect');
+  prizesList.innerHTML='';drawPrizeSelect.innerHTML='';
+  Object.keys(prizes).forEach(k=>{
+    const p=prizes[k];
+    const div=document.createElement('div');div.className='item';
+    div.innerHTML=`<div><strong>${p.name}</strong><div class="small">${p.desc||''}</div></div><div><button class="btn-ghost" data-id="${k}" data-action="delpr">Excluir</button></div>`;
+    prizesList.appendChild(div);
+    const opt=document.createElement('option');opt.value=k;opt.textContent=p.name;drawPrizeSelect.appendChild(opt);
+  });
+  prizesList.querySelectorAll('button[data-action="delpr"]').forEach(b=>{
+    b.onclick=()=>{const id=b.dataset.id;const pr=getPrizes();delete pr[id];setPrizes(pr);adminLog('Prêmio removido: '+id);refreshUIFromStorage();};
+  });
+
+  const draws=getDraws();const drawsList=document.getElementById('drawsList');
+  drawSelect.innerHTML='';drawsList.innerHTML='';
+  const keys=Object.keys(draws).sort((a,b)=>(draws[a].createdAt||0)-(draws[b].createdAt||0));
+  keys.forEach(k=>{
+    const d=draws[k];
+    const div=document.createElement('div');div.className='item';
+    div.innerHTML=`<div><strong>${d.name}</strong><div class="small">Prêmio: ${d.prizeName||'-'}</div><div class="small">Status: ${d.status||'open'}</div><div class="small">Ganhador: ${d.winner?d.winner.nome:'-'}</div></div><div><button class="btn-ghost" data-id="${k}" data-action="start">Iniciar</button><button class="btn-ghost" data-id="${k}" data-action="del">Excluir</button></div>`;
+    drawsList.appendChild(div);
+    const opt=document.createElement('option');opt.value=k;opt.textContent=`${d.name} (${d.status||'open'}) — ${d.prizeName||''}`;drawSelect.appendChild(opt);
+  });
+  drawsList.querySelectorAll('button[data-action="start"]').forEach(b=>{
+    b.onclick=()=>{startSorteioLocal(b.dataset.id);adminLog('Sorteio iniciado: '+b.dataset.id);};
+  });
+  drawsList.querySelectorAll('button[data-action="del"]').forEach(b=>{
+    b.onclick=()=>{const id=b.dataset.id;const d=getDraws();delete d[id];setDraws(d);adminLog('Sorteio removido: '+id);refreshUIFromStorage();};
+  });
+
+  const openKey=keys.find(k=>(draws[k].status||'open')==='open');
+  nextDrawEl.textContent=openKey?`${draws[openKey].name} — Prêmio: ${draws[openKey].prizeName||'-'}`:'Nenhum sorteio aberto';
+}
+// 🔹 FALLBACK LOCAL — não afeta produção 🔹
+async function getUsuariosOnlineServidor(){
+  return [];
+}
+refreshUIFromStorage();
+
+document.getElementById('btnViewHistory').onclick=()=>{
+  const res=getResults();
+  const keys=Object.keys(res).sort((a,b)=>res[b].ts-res[a].ts).slice(0,50);
+  if(keys.length===0){alert('Sem resultados ainda.');return;}
+  const lines=keys.map(k=>{const r=res[k];return `${new Date(r.ts).toLocaleString()} — ${r.drawName} — Prêmio: ${r.prizeName} — Ganhador: ${r.winner?r.winner.nome:'-'}`;});
+  const w=window.open('','_blank','noopener');
+  w.document.write('<pre style="white-space:pre-wrap;font-family:Arial,sans-serif;padding:12px;background:#111;color:#fff;">'+lines.join('\n')+'</pre>');
+};
+
+(function addNameEditor(){
+  const el=document.createElement('div');el.style.position='fixed';el.style.right='8px';el.style.bottom='8px';el.style.zIndex='900';
+  el.innerHTML=`<div style="background:#141414;padding:8px;border-radius:8px;border:1px solid #222"><div class="small">Você: <span id="meName">${userNome}</span></div><button class="btn-ghost" id="btnChangeName">Alterar</button></div>`;
+  document.body.appendChild(el);
+  document.getElementById('btnChangeName').onclick=()=>{
+    const n=prompt('Digite seu nome (aparecerá para admin):',userNome);
+    if(n){userNome=n;localStorage.setItem('gd_me_name',n);document.getElementById('meName').textContent=n;atualizarLogadosLocal();adminLog('Nome do usuário atualizado: '+n);}
+  };
+})();
+
+btnSorteio.onclick=()=>{
+  const id=drawSelect.value;
+  if(!id){alert('Selecione um sorteio disponível (criado pelo admin).');return;}
+  startSorteioLocal(id);
+  adminLog('Sorteio iniciado (por usuário): '+id);
+};
+
+setTimeout(()=>{refreshUIFromStorage();},200);
+</script>
+<script>
+    /* 🔹 INTEGRAÇÃO COM SERVIDOR PARA PEGAR GANHADOR VIA JSON 🔹 */
+/* Substitui apenas a parte do sorteio local, mantendo o resto igual */
+
+async function startSorteioServidor(drawId){
+  btnSorteio.disabled = true;
+  btnSorteio.textContent = 'Buscando resultado no servidor...';
+  winnerEl.textContent = '';
+  prizeDisplay.textContent = '';
+
+  const draws = getDraws();
+  const draw = draws[drawId];
+  if(!draw){
+    alert('Sorteio não encontrado');
+    btnSorteio.disabled = false;
+    btnSorteio.textContent = 'Iniciar Sorteio';
+    return;
+  }
+
+  prizeDisplay.textContent = `🎁 Prêmio: ${draw.prizeName || '-'}`;
+
+  try {
+    // 🔹 URL do JSON no servidor (ajuste conforme o seu backend)
+    const url = `https://seuservidor.com/api/resultado_sorteio.json?draw=${encodeURIComponent(drawId)}`;
+    const resp = await fetch(url);
+    if(!resp.ok) throw new Error('Erro ao buscar dados do servidor');
+    const data = await resp.json();
+
+    /* Exemplo de retorno esperado:
+      {
+        "drawId": "dr_abc123",
+        "drawName": "Sorteio Novembro",
+        "winner": { "id": "u_8s7d9", "nome": "João Silva" },
+        "numeros": [4, 22, 37, 45, 52, 61, 73, 81, 97]
+      }
+    */
+
+    const numeros = data.numeros || sortearNumeros(9);
+    marcarBolasAlinhadas(numeros);
+
+    if(!data.winner){
+      winnerEl.textContent = '⚠️ Nenhum ganhador retornado do servidor.';
+      btnSorteio.disabled = false;
+      btnSorteio.textContent = 'Iniciar Sorteio';
+      return;
+    }
+
+    const ganhador = data.winner;
+    winnerEl.textContent = `🎉 Ganhador: ${ganhador.nome} 🎉`;
+
+    // Atualiza localStorage para histórico local
+    const results = getResults();
+    const rid = 'res_' + Math.random().toString(36).slice(2,9);
+    results[rid] = {
+      drawId: data.drawId || drawId,
+      drawName: data.drawName || draw.name,
+      prizeId: draw.prizeId,
+      prizeName: draw.prizeName,
+      winner: ganhador,
+      ts: Date.now()
+    };
+    setResults(results);
+
+    speak(`Parabéns ${ganhador.nome}`, () => {
+      launchConfetti();
+      btnSorteio.disabled = false;
+      btnSorteio.textContent = 'Iniciar Sorteio';
+      setTimeout(()=>location.reload(), 29000);
+    });
+
+  } catch(err){
+    console.error(err);
+    alert('Erro ao obter resultado do servidor.');
+    btnSorteio.disabled = false;
+    btnSorteio.textContent = 'Iniciar Sorteio';
+  }
+}
+
+/* 🔹 Sobrescreve o botão principal para usar o sorteio via servidor */
+btnSorteio.onclick = ()=>{
+  const id = drawSelect.value;
+  if(!id){ alert('Selecione um sorteio disponível.'); return; }
+  startSorteioServidor(id);
+  adminLog('Sorteio via servidor iniciado: '+id);
+};
+/* ------------------------------------------------------------ */
+// 🏆 Função que encontra o ganhador com base no número sorteado
+function encontrarGanhador(numeroSorteado, usuariosLogados) {
+  // procura quem comprou o número sorteado
+  const ganhador = usuariosLogados.find(u => u.numeroComprado == numeroSorteado);
+  
+  if (ganhador) {
+    console.log(`🎉 Número sorteado: ${numeroSorteado}`);
+    console.log(`🏆 Ganhador: ${ganhador.nome}`);
+    return ganhador;
+  } else {
+    console.log(`❌ Número ${numeroSorteado} não foi comprado por ninguém.`);
+    return null;
+  }
+}
+</script>
+<script>
+async function buscarUsuarioLogado() {
+  try {
+    const resposta = await fetch("/usuario-logado", {
+      method: "GET",
+      credentials: "include"
+    });
+
+    const dados = await resposta.json();
+    console.log("Usuário logado:", dados);
+
+    // Aqui você pode usar os dados:
+    if (dados.logado) {
+      console.log("ID:", dados.usuario.id);
+      console.log("Nome:", dados.usuario.nome);
+    }
+
+  } catch (erro) {
+    console.error("Erro ao buscar usuário logado:", erro);
+  }
+}
+
+buscarUsuarioLogado();
+</script>
+</body>
+</html>
